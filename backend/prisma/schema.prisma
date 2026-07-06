@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+model Lecturer {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  role         Role     @default(LECTURER)
+  createdAt    DateTime @default(now())
+
+  courses       Course[]
+  interventions InterventionLog[]
+
+  @@map("lecturers")
+}
+
+enum Role {
+  LECTURER
+  ADMIN
+}
+
+model Course {
+  id              String   @id @default(uuid())
+  moodleCourseId  Int      @unique
+  name            String
+  lecturerId      String
+  createdAt       DateTime @default(now())
+
+  lecturer Lecturer @relation(fields: [lecturerId], references: [id])
+  students StudentProfile[]
+  alerts   Alert[]
+
+  @@index([lecturerId])
+  @@map("courses")
+}
+
+model StudentProfile {
+  id              String   @id @default(uuid())
+  moodleUserId    Int
+  courseId        String
+  fullName        String
+  lastSyncedAt    DateTime
+
+  course     Course      @relation(fields: [courseId], references: [id])
+  riskScores RiskScore[]
+  alerts     Alert[]
+  interventions InterventionLog[]
+
+  @@unique([moodleUserId, courseId])
+  @@index([courseId])
+  @@map("student_profiles")
+}
+
+// Append-only: one row per scoring run, never updated in place.
+// This is what makes trend charts and escalation detection possible.
+model RiskScore {
+  id                String   @id @default(uuid())
+  studentProfileId  String
+  overallScore      Float
+  riskTier          RiskTier
+  quizFactor        Float
+  assignmentFactor  Float
+  loginFactor       Float
+  lessonFactor      Float
+  recencyFactor     Float
+  explanation       String
+  computedAt        DateTime @default(now())
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id])
+
+  @@index([studentProfileId, computedAt])
+  @@map("risk_scores")
+}
+
+enum RiskTier {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model Alert {
+  id               String      @id @default(uuid())
+  studentProfileId String
+  courseId         String
+  status           AlertStatus @default(PENDING)
+  scoreDelta       Float
+  createdAt        DateTime    @default(now())
+  acknowledgedAt   DateTime?
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id])
+  course         Course         @relation(fields: [courseId], references: [id])
+
+  @@index([courseId, status])
+  @@map("alerts")
+}
+
+enum AlertStatus {
+  PENDING
+  ACKNOWLEDGED
+}
+
+model InterventionLog {
+  id               String   @id @default(uuid())
+  studentProfileId String
+  lecturerId       String
+  note             String
+  createdAt        DateTime @default(now())
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id])
+  lecturer       Lecturer       @relation(fields: [lecturerId], references: [id])
+
+  @@index([studentProfileId])
+  @@map("interventions")
+}
