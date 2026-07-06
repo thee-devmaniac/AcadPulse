@@ -2,7 +2,7 @@ import express, { type Express, type Request, type Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from '@config/env';
-import { logger } from '@infrastructure/logger';
+import { errorHandler } from '@shared/middleware/error-handler';
 
 export function createApp(): Express {
   const app = express();
@@ -31,7 +31,8 @@ export function createApp(): Express {
   });
 
   // Module routers get mounted here as we build them, e.g.:
-  // app.use('/api/auth', authRouter);
+  // app.use('/api/auth', authRouter);v
+  app.use(errorHandler);
 
   return app;
 }
