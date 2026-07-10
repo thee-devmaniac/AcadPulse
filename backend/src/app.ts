@@ -4,6 +4,9 @@ import helmet from 'helmet';
 import { env } from '@config/env';
 import { errorHandler } from '@shared/middleware/error-handler';
 
+//router endpoints
+import {authRouter} from "@modules/auth/auth.router";
+
 export function createApp(): Express {
   const app = express();
 
@@ -31,7 +34,9 @@ export function createApp(): Express {
   });
 
   // Module routers get mounted here as we build them, e.g.:
-  // app.use('/api/auth', authRouter);v
+  app.use('/api/auth', authRouter);
+
+
   app.use(errorHandler);
 
   return app;
